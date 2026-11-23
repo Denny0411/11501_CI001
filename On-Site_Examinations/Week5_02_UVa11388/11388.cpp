@@ -35,7 +35,17 @@ ULL lcm(ULL a, ULL b)
 
 int main()
 {
-	
+	int T;
+	cin >> T;
+	while (T--)
+	{
+		ULL G, L;
+		cin >> G >> L;
+		if (L % G == 0)
+			cout << G << " " << L << "\n";
+		else
+			cout << -1 << "\n";
+	}
 	return 0;
 }
 
