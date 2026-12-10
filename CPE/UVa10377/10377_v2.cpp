@@ -39,6 +39,7 @@ int main()
         }
 
         int rowPos = 0, colPos = 0;
+        int nextRow = 0, nextCol = 0;
         cin >> rowPos >> colPos;
 
         // Initially the robot will be facing North
@@ -68,12 +69,12 @@ int main()
                 }
                 else if (line.at(i) == 'F')
                 {
-                    rowPos += dRow[dIndex];
-                    colPos += dCol[dIndex];
-                    if (isRowColValid(rowNum, colNum, rowPos, colPos) == false || maze.at(rowPos).at(colPos) == '*')
+                    nextRow = rowPos + dRow[dIndex];
+                    nextCol = colPos + dCol[dIndex];
+                    if (isRowColValid(rowNum, colNum, nextRow, nextCol) == true && maze.at(nextRow).at(nextCol) != '*')
                     {
-                        rowPos -= dRow[dIndex];
-                        colPos -= dCol[dIndex];
+                        rowPos = nextRow;
+                        colPos = nextCol;
                     }
                 }
             }
