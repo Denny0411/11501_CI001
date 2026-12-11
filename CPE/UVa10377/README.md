@@ -667,9 +667,94 @@ int main()
 - **後續行動：**
   - **建立網格模擬模板習慣：** 日後解考場迷宮或網格題，開頭直接宣告方向查表陣列並在函式或註解標明索引範圍（`1..rowNum`、`1..colNum`），移動一律採先計算 `nextRow`/`nextCol` 驗證合法後再更新座標的模式。
   - **提交前逐項檢查輸入輸出：** 寫完主迴圈後，固定核對每一段題目輸入（測資數、空白行、地圖、起始座標、指令）是否都有對應讀取，並以 2 筆測資手算追蹤 `while (caseNum--)` 結尾的空白行邏輯。
-  - **細節可選精簡：** 目前最終版 `10377_v2.cpp` 結構已相當乾淨，未來可依個人風格將 `isRowColValid(...) == true` 與 `isQuit == true` 簡化為直接判斷布林值。
 
-## 8. AI 使用聲明
+## 8. 進階優化與程式碼健檢
+
+### 演算法與效能進階
+
+- **漸進複雜度已達理論下界：** 本題每組測資必須完整讀入 $R \times C$ 地圖與長度 $L$ 的指令序列，而最終版每個指令皆為 $O(1)$ 查表模擬，因此時間複雜度 $O(T \cdot (R \cdot C + L))$ 與空間複雜度 $O(R \cdot C)$ 已達理論最優，無須為此硬湊其他演算法。
+- **常數因子與記憶體佈局優化：**
+  1. **以 `vector<string>` 取代 `vector<vector<char>>`：** 目前第 30 到 39 行先配置二維 `vector`，再用雙層迴圈逐字元複製 `line.at(col - 1)`。改用 `vector<string> maze(rowNum + 1)` 直接以 `getline(cin, maze[row])` 讀入整列（搭配 0-based 欄索引，或在列首補一個哨兵字元保留 1-based），可省去內層複製迴圈與多餘的 heap 配置，並改善快取區域性。
+  2. **哨兵邊界技巧（Sentinel Padding）：** 在迷宮四周外圍多包一圈牆壁 `'*'`（尺寸 `(rowNum + 2) x (colNum + 2)`），機器人嘗試走出邊界時會直接撞到外圍的 `'*'`，連 `isRowColValid` 邊界檢查函式都可以省略，將「越界檢查」與「撞牆檢查」合併為單一條件。
+  3. **簡化跨行指令讀取：** 由於指令皆為單一非空白字元（`'R'`、`'L'`、`'F'`、`'Q'`）且題目保證每組測資必以 `'Q'` 結尾，改用 `char cmd; while (cin >> cmd && cmd != 'Q')` 可讓輸入串流自動跳過所有空白與換行，省去外層 `while (getline)`、內層 `for` 迴圈與 `isQuit` 旗標。
+  4. **`[]` 與 `.at()` 的取捨：** 在已透過 `isRowColValid` 或哨兵邊界確保不越界的前提下，改用 `maze[nextRow][nextCol]` 可省去 `.at()` 每次存取的邊界檢查分支開銷。
+- **延伸學習關鍵字：** Cache Locality（快取區域性）、Sentinel Value（哨兵值／邊界填充）、Deterministic Finite Automaton / State Machine（有限狀態機模擬）。
+
+### 程式碼品質與 C++ 慣用法
+
+- **命名品味與常數修飾：**
+  - `dChar`、`dRow`、`dCol` 與 `dIndex` 的前綴 `d` 較簡略，容易混淆是 delta 還是 direction；建議將唯讀查表陣列加上 `constexpr` 並移至 `while (caseNum--)` 迴圈外避免每筆測資重複初始化，命名為 `kDirChar`、`kDirRow`、`kDirCol`（或 `DIR_CHAR`、`DR`、`DC`），狀態變數改為 `dir`。
+  - `isRowColValid` 略顯冗長，改為 `inBounds(row, col, rowNum, colNum)` 更貼近 C++ 網格題慣例。
+- **控制流程精簡與型別安全：**
+  - 第 9 到 13 行 `isRowColValid` 內的多層 `if / else if` 可直接精簡為單行布林運算式。
+  - 第 74 行 `isRowColValid(...) == true` 與第 81 行 `isQuit == true` 屬冗餘布林比較，應直接寫 `isRowColValid(...)` 與 `isQuit`。
+  - 第 54 行 `for (int i = 0; i < line.size(); i++)` 混用了有號 `int` 與無號 `size_t`（編譯器開啟 `-Wsign-compare` 會發出警告），改用 range-based for（`for (char cmd : line)`）或前述 `while (cin >> cmd && cmd != 'Q')` 即可徹底消除。
+  - 第 42 行 `nextRow`、`nextCol` 只在 `'F'` 分支中使用，卻宣告在指令迴圈外，應縮小變數作用域至實際使用處。
+  - 第 56 到 79 行針對單一字元分派邏輯，改用 `switch (cmd)` 比連續 `else if` 更清晰，且避免重複呼叫 `line.at(i)`。
+- **可維護性與職責切分：** 目前所有輸入讀取、地圖建構與機器人模擬都集中在 `main()`，實務上可抽成 `solveCase()` 函式，或將機器人狀態封裝為 `struct Robot { int row, col, dir; };`，讓主程式流程一目了然。
+
+局部改寫對照（指令迴圈與常數查表）：
+
+```cpp
+// 改寫前（片段）
+char dChar[4] = {'N', 'E', 'S', 'W'};
+int dRow[4] = {-1, 0, 1, 0};
+int dCol[4] = {0, 1, 0, -1};
+int dIndex = 0;
+while (getline(cin, line)) {
+    bool isQuit = false;
+    for (int i = 0; i < line.size(); i++) {
+        if (line.at(i) == 'Q') { isQuit = true; break; }
+        else if (line.at(i) == 'R') { dIndex = (dIndex + 1) % 4; }
+        else if (line.at(i) == 'L') { dIndex = (dIndex + 3) % 4; }
+        else if (line.at(i) == 'F') {
+            nextRow = rowPos + dRow[dIndex];
+            nextCol = colPos + dCol[dIndex];
+            if (isRowColValid(rowNum, colNum, nextRow, nextCol) == true && maze.at(nextRow).at(nextCol) != '*') {
+                rowPos = nextRow; colPos = nextCol;
+            }
+        }
+    }
+    if (isQuit == true) break;
+}
+```
+
+```cpp
+// 改寫後（搭配 constexpr 查表、cin >> cmd 與 switch）
+constexpr char kDirChar[4] = {'N', 'E', 'S', 'W'};
+constexpr int kDirRow[4] = {-1, 0, 1, 0};
+constexpr int kDirCol[4] = {0, 1, 0, -1};
+
+char cmd;
+while (cin >> cmd && cmd != 'Q') {
+    switch (cmd) {
+        case 'R': dir = (dir + 1) % 4; break;
+        case 'L': dir = (dir + 3) % 4; break;
+        case 'F': {
+            int nextRow = rowPos + kDirRow[dir];
+            int nextCol = colPos + kDirCol[dir];
+            if (inBounds(nextRow, nextCol, rowNum, colNum) && maze[nextRow][nextCol] != '*') {
+                rowPos = nextRow;
+                colPos = nextCol;
+            }
+            break;
+        }
+        default: break;
+    }
+}
+```
+
+### 規模放大與延伸思考
+
+- **情境一：迷宮尺寸擴大至 $10^9 \times 10^9$ 但牆壁稀疏（例如僅 $K \le 10^5$ 個牆壁）**
+  - **瓶頸：** 無法開出 $R \times C$ 的二維陣列（記憶體直接爆表）。
+  - **改進方向：** 改用 `unordered_set` 儲存牆壁座標以 $O(1)$ 判斷單步是否撞牆；若單次前進步數也可能高達 $10^9$（例如指令改為 `F 1000000`），則將同一列與同一行的牆壁座標分別排序存入 `vector` 或 `set`，移動時以二分搜尋（`std::lower_bound` / `std::upper_bound`）在 $O(\log K)$ 時間內直接定位最近一面牆。
+- **情境二：地圖維持 $60 \times 60$，但指令序列重複執行 $10^{12}$ 次**
+  - **瓶頸：** 逐指令模擬會 Time Limit Exceeded。
+  - **改進方向：** 機器人的狀態 `(row, col, dir)` 總數至多只有 $4 \cdot R \cdot C \le 14,400$ 種。依鴿籠原理，反覆執行同一段指令必定在 $4 \cdot R \cdot C$ 輪內進入循環，可用雜湊表記錄首次造訪時間求循環節（Cycle Detection），或預先建立每個狀態走完一整輪後的轉移表，再以倍增法（Binary Lifting）在 $O(R \cdot C \log K)$ 時間內直接跳躍 $K$ 輪。
+- **延伸學習關鍵字：** Binary Search on Sorted Coordinates（座標二分搜尋）、Coordinate Compression（座標壓縮）、Cycle Detection（鴿籠原理與判圈法）、Binary Lifting（倍增法）。
+
+## 9. AI 使用聲明
 
 - AI 工具僅用於輔助學習，例如透過提問引導排查錯誤、釐清觀念與整理報告內容。
 - 本人已獨立理解問題原因、完成程式碼修改、通過線上評測驗證，並審閱確認本報告的反思內容。
@@ -679,9 +764,9 @@ int main()
 | 題號／題目名稱 | 使用的 AI 工具 | 使用方式 | 獨立完成的驗證 |
 |---|---|---|---|
 | UVa 10377 / Maze Traversal | Antigravity（搭配 [janestreet/agent_skills: Agent skills](https://github.com/janestreet/agent_skills) 的 `socratic-tutor` 技能） | 在除錯對話中以 4 題診斷與蘇格拉底式提問，引導排查三角函數座標系翻轉、`double` 轉 `int` 向零截斷、僅於 `F` 更新方向、漏讀起始座標、`while (caseNum--)` 搭配 `if (caseNum > 1)` 造成 Presentation Error，以及 1-based 邊界檢查誤寫 `< 0` 等問題，並引導推導 `(dir + 1) % 4`、`(dir + 3) % 4` 與 `dRow`/`dCol`/`dChar` 查表寫法 | 自行重寫並完成 `10377_v2.cpp`、提交線上評測（VJudge / UVa）確認獲得 Accepted，並於通過後獨立補齊 1-based 下界修正、移除未使用的 `#include <cmath>` 與 debug 註解，以及改寫為 `nextRow`/`nextCol` 試算模式 |
-| UVa 10377 / Maze Traversal | Antigravity | 協助依 `README_template.md` 與 `11501_CI001` 技能規範規劃並整理本份繁體中文檢討報告 | 透過訪談確認報告粒度、提交結果與測試證據方式，審閱並核准實作計畫，確認各階段程式碼與反思內容皆與實際除錯歷程一致 |
+| UVa 10377 / Maze Traversal | Antigravity | 協助依 `README_template.md` 與 `write-report` 技能規範整理本份繁體中文檢討報告，並補充第 8 節進階優化與程式碼健檢內容 | 透過訪談確認報告粒度、提交結果、測試證據方式與程式碼健檢面向，審閱並核准實作計畫，確認各階段程式碼、反思與改進建議皆與實際程式一致 |
 
-## 9. 最終複查清單
+## 10. 最終複查清單
 
 提交前請逐項確認：
 

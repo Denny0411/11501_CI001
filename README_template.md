@@ -131,7 +131,26 @@ Note any tests that initially failed and how the final solution resolved them.
 - **Lesson learned:** What did debugging or reviewing this problem teach you?
 - **Next action:** What concrete step will you take when solving a similar problem again?
 
-## 8. AI Usage Disclaimer
+## 8. Further Optimization and Code Quality Review
+
+Review the final accepted solution from the perspectives of efficiency, readability, maintainability, and scalability.
+
+### Algorithm and Performance Optimization
+
+- Can the time or space complexity be reduced further, or is the current bound already asymptotically optimal?
+- Is there a better algorithm, data structure, or constant-factor / memory / I/O improvement worth knowing?
+- Summarize the core idea, complexity comparison, applicability, and keywords for further study.
+
+### Code Quality and C++ Idioms
+
+- Evaluate variable/function naming, control-flow simplification, variable scope, type safety, modularity, and idiomatic C++ / STL usage.
+- Include concise local before/after snippets where helpful.
+
+### Scalability and Extended Thinking
+
+- If the problem constraints scaled up significantly (larger input size, wider value range, dynamic queries, or repeated operations), where would the current solution break down, and what architecture or algorithm would be needed?
+
+## 9. AI Usage Disclaimer
 
 - AI tools, if used, were used only to support learning, such as clarifying concepts or reviewing explanations.
 - I independently understood, verified, and completed the solution and reflection in this report.
@@ -144,7 +163,7 @@ Record which AI tools, if any, were used for each problem and how they were used
 |---|---|---|---|
 |  |  |  |  |
 
-## 9. Final Re-review Checklist
+## 10. Final Re-review Checklist
 
 Before submitting, confirm the following:
 
